@@ -58,7 +58,7 @@ export default function App() {
                onSignOut={() => supabase.auth.signOut()} />
       <main className={`stage ${agency ? "with-panel" : ""}`}>
         {loadError && <div className="error-bar">Couldn't load agencies: {loadError}</div>}
-        {view === "map" && <MapView agencies={visible} selected={selected} onSelect={(id) => { setBuildingId(null); setSelected(id); }} onSelectBuilding={(aid, bid) => { setBuildingId(bid); setSelected(aid); }} />}
+        {view === "map" && <MapView agencies={visible} total={agencies.length} selected={selected} onSelect={(id) => { setBuildingId(null); setSelected(id); }} onSelectBuilding={(aid, bid) => { setBuildingId(bid); setSelected(aid); }} />}
         {view === "graph" && <GraphView agencies={visible} selected={selected} onSelect={setSelected} />}
         {view === "portfolio" && <Portfolio agencies={agencies} onSelect={setSelected} />}
         {view === "buildings" && <BuildingsView agencies={agencies} onOpen={(aid, bid) => { setBuildingId(bid); setSelected(aid); }} />}

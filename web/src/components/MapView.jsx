@@ -51,7 +51,7 @@ async function loadCounties() {
 const lamps = (fit) =>
   `<span class="lamps"><i class="e ${fit === "both" || fit === "electric" ? "on" : ""}"></i><i class="g ${fit === "both" || fit === "gas" ? "on" : ""}"></i></span>`;
 
-export default function MapView({ agencies, selected, onSelect, onSelectBuilding }) {
+export default function MapView({ agencies, total: totalCount, selected, onSelect, onSelectBuilding }) {
   const box = useRef(null);
   const map = useRef(null);
   const ready = useRef(false);
@@ -60,6 +60,27 @@ export default function MapView({ agencies, selected, onSelect, onSelectBuilding
   const selRef = useRef(selected);
   selRef.current = selected;
   const prev = useRef(null);
+
+  const buildings = useRef([]);
+  const total = useRef(0);
+  total.current = totalCount || 0;
+
+  // Buildings follow the same filters as agencies. When the filter narrows things down,
+  // zoom to what's left (the agencies plus their buildings).
+  const applyFilter = (list, fly) => {
+    const m = map.current;
+    const ids = list.map((a) => a.id);
+    const filtered = list.length < total.current;
+    const f = filtered ? ["in", ["get", "agency_id"], ["literal", ids]] : null;
+    ["bldg", "bldg-names"].forEach((l) => m.getLayer(l) && m.setFilter(l, f));
+    if (!fly || !filtered || !list.length || list.length > 25) return;
+    const pts = [...list.filter((a) => a.lat).map((a) => [a.lng, a.lat]),
+                 ...buildings.current.filter((b) => ids.includes(b.agency_id)).map((b) => [b.lng, b.lat])];
+    if (!pts.length) return;
+    const b = new maplibregl.LngLatBounds();
+    pts.forEach((p) => b.extend(p));
+    m.fitBounds(b, { padding: { top: 90, bottom: 90, left: 90, right: selRef.current ? 500 : 90 }, maxZoom: 13, duration: 900 });
+  };
 
   const focus = (id, instant) => {
     const m = map.current;
@@ -132,6 +153,7 @@ export default function MapView({ agencies, selected, onSelect, onSelectBuilding
 
       // Buildings: small dots from zoom 9.5, coloured by which fuels count at that address, sized by energy use.
       const { data: bl } = await supabase.from("buildings").select("id,agency_id,name,lat,lng,electric_eligible,gas_eligible,est_eui_kbtu_sf").not("lat", "is", null).limit(5000);
+      buildings.current = bl || [];
       m.addSource("buildings", { type: "geojson", data: { type: "FeatureCollection", features: (bl || []).map((b) => ({
         type: "Feature", geometry: { type: "Point", coordinates: [b.lng, b.lat] },
         properties: { id: b.id, agency_id: b.agency_id, name: b.name, eui: b.est_eui_kbtu_sf || 0,
@@ -161,6 +183,7 @@ export default function MapView({ agencies, selected, onSelect, onSelectBuilding
       m.on("click", (e) => { if (!m.queryRenderedFeatures(e.point, { layers: ["core", "bldg"] }).length) onSelect(null); });
 
       ready.current = true;
+      applyFilter(latest.current, false);
       const pts = latest.current.filter((a) => a.lat);
       if (pts.length) {
         const b = new maplibregl.LngLatBounds();
@@ -172,7 +195,11 @@ export default function MapView({ agencies, selected, onSelect, onSelectBuilding
     return () => m.remove();
   }, []);
 
-  useEffect(() => { if (ready.current) map.current.getSource("agencies")?.setData(toGeo(agencies)); }, [agencies]);
+  useEffect(() => {
+    if (!ready.current) return;
+    map.current.getSource("agencies")?.setData(toGeo(agencies));
+    applyFilter(agencies, true);
+  }, [agencies]);
   useEffect(() => { if (map.current && ready.current) focus(selected); }, [selected]);
 
   return <div ref={box} className="map" />;
