@@ -58,7 +58,7 @@ Jurupa Area Recreation & Parks District:
 
 # ---------------- Cities (council packets and minutes from hosted meeting portals) ----------------
 # Not yet covered (own websites block bots, or no current meeting portal found): Riverside (City), Blythe,
-# Canyon Lake, Desert Hot Springs, Hemet, Indian Wells, Indio, La Quinta, Norco, Perris, Rancho Mirage,
+# Canyon Lake, Desert Hot Springs, Hemet, Indian Wells, Indio, La Quinta, Perris, Rancho Mirage,
 # San Jacinto, Barstow, Big Bear Lake, Chino Hills, Redlands, San Bernardino (City), Twentynine Palms, Yucaipa,
 # Apple Valley, Calimesa, Coachella, Hesperia, Jurupa Valley, Montclair, Rialto (old portals have no 2025 meetings).
 
@@ -160,3 +160,7 @@ Wildomar:
 Yucca Valley:
   - adapter: civicclerk
     params: {slug: yuccavalleyca}
+
+Norco:
+  - adapter: civicweb          # norco.civicweb.net: City Council agendas (5583) and minutes (5650), Financials (5674: budgets, CIP)
+    params: {base_url: "https://norco.civicweb.net", folders: [5583, 5650, 5674], max_depth: 3}
