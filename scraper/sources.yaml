@@ -1,0 +1,62 @@
+# Where each agency publishes its records. Names must match the agencies table.
+# Add an agency here to bring it into the scraper; one adapter entry per source.
+# adapters: legistar | rivcocob | granicus | civicweb | static_pages | simbli
+
+Riverside County:
+  - adapter: rivcocob          # Board of Supervisors proceedings + Form 11 staff reports
+  # TODO: add the County budget / CIP page once confirmed (static_pages adapter, doc_type: budget).
+  # Capital projects also come through the Form 11s above, e.g. the FY25/26 Sheriff CIP item (2026-03-24).
+
+San Bernardino County:
+  - adapter: legistar
+    params: {client: sanbernardino, bodies: ["Board of Supervisors"]}
+  - adapter: granicus          # older agendas (pre-Legistar)
+    params: {publisher_urls: ["https://sanbernardino.granicus.com/ViewPublisher.php?view_id=33"]}
+  - adapter: static_pages
+    params:
+      pages: ["https://main.sbcounty.gov/cao-finance/"]
+      include: "budget|capital improvement"
+      doc_type: budget
+
+Fontana:
+  - adapter: legistar
+    params: {client: fontana, bodies: ["City Council"]}
+  - adapter: static_pages      # CIP and budget documents in the city's Archive Center
+    params:
+      pages: ["https://www.fontanaca.gov/archive"]
+      follow: "Archive\\.aspx\\?AMID="
+      include: "capital|budget|cip"
+
+Corona-Norco USD:
+  - adapter: simbli
+    params: {listing_url: "https://simbli.eboardsolutions.com/SB_Meetings/SB_MeetingListing.aspx?S=36030741"}
+
+Temecula Valley USD:
+  - adapter: simbli
+    params: {listing_url: "https://simbli.eboardsolutions.com/SB_Meetings/SB_MeetingListing.aspx?S=36030186"}
+
+Murrieta Valley USD:
+  - adapter: simbli            # 2021-present
+    params: {listing_url: "https://simbli.eboardsolutions.com/SB_Meetings/SB_MeetingListing.aspx?S=36030338"}
+  - adapter: static_pages      # older minutes posted as PDFs on the district site
+    params:
+      pages: ["https://www.murrieta.k12.ca.us/fs/pages/3905"]
+      include: "minutes"
+      doc_type: minutes
+
+Riverside Community College District:
+  - adapter: static_pages      # agenda packets + certified minutes, 2019-present and archive
+    params:
+      pages: ["https://rccd.edu/bot/agendas.html", "https://rccd.edu/bot/certified.html", "https://rccd.edu/bot/archive.html"]
+  - adapter: static_pages      # bond oversight committee (facility projects)
+    params:
+      pages: ["https://rccd.edu/committees/cboc/meetings.html"]
+
+Jurupa Area Recreation & Parks District:
+  - adapter: civicweb
+    params: {base_url: "https://jarpd.civicweb.net", folders: [60157], max_depth: 3}
+  - adapter: static_pages
+    params:
+      pages: ["https://jarpd.specialdistrict.org/board-meetings-and-minutes",
+              "https://jarpd.specialdistrict.org/park-projects",
+              "https://jarpd.specialdistrict.org/park-and-recreation-master-plan"]

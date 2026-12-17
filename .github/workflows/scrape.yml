@@ -1,0 +1,60 @@
+name: I-REN Matrix scraper
+
+on:
+  schedule:
+    - cron: "17 13 * * 1"        # Mondays 13:17 UTC (5:17 am Pacific)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "weekly, backfill or manual"
+        default: manual
+      since:
+        description: "Start date YYYY-MM-DD (backfill). Blank = last 21 days"
+        default: ""
+      agencies:
+        description: "Comma-separated agency names. Blank = all pilot agencies"
+        default: ""
+      max_docs:
+        description: "Cap new downloads per agency (blank = no cap)"
+        default: ""
+      stages:
+        description: "Stages to run"
+        default: "discover,fetch,review,link,score"
+
+concurrency: scraper             # never two runs at once
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    defaults:
+      run:
+        working-directory: scraper
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: python -m pytest -q tests
+      - name: Run
+        run: |
+          ARGS="--pilot --stages ${{ inputs.stages || 'discover,fetch,review,link,score' }}"
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            ARGS="$ARGS --mode weekly --days 21"
+          else
+            ARGS="$ARGS --mode ${{ inputs.mode }}"
+            [ -n "${{ inputs.since }}" ]    && ARGS="$ARGS --since ${{ inputs.since }}" || ARGS="$ARGS --days 21"
+            [ -n "${{ inputs.max_docs }}" ] && ARGS="$ARGS --max-docs ${{ inputs.max_docs }}"
+          fi
+          if [ -n "${{ inputs.agencies }}" ]; then
+            python -m iren.run $ARGS --agencies "${{ inputs.agencies }}"
+          else
+            python -m iren.run $ARGS
+          fi
