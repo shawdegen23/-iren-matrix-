@@ -68,6 +68,7 @@ def parse_date(text: str) -> Optional[date]:
         (r"(?<!\d)(\d{2})(\d{2})(20\d\d)(?!\d)", "mdy"),          # 02192019
         (r"(?<!\d)(20\d\d)(\d{2})(\d{2})(?!\d)", "ymd"),          # 20190219
         (r"([A-Za-z]{3,9})\.? (\d{1,2}),? (20\d\d)", "Mdy"),
+        (r"(?<!\d)(\d{1,2}) ([A-Za-z]{3,9})\.? (20\d\d)", "dMy"),          # 16 Dec 2026
     ]
     for pat, kind in pats:
         for m in re.finditer(pat, t):
@@ -83,6 +84,10 @@ def parse_date(text: str) -> Optional[date]:
                     mo = _MONTHS.get(a[:3].lower())
                     if mo:
                         return date(int(c), mo, int(b))
+                if kind == "dMy":
+                    mo = _MONTHS.get(b[:3].lower())
+                    if mo:
+                        return date(int(c), mo, int(a))
             except ValueError:
                 continue
     return None

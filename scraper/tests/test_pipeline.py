@@ -194,3 +194,7 @@ def test_generic_site_names():
     assert GENERIC.search("County facilities") and GENERIC.search("Various sites") and GENERIC.search("City")
     assert not GENERIC.search("County Farm Central Plant")
     assert not GENERIC.search("City Hall")
+
+
+def test_parse_day_month_year():
+    assert parse_date("City Council - 16 Dec 2026 - Agenda") == date(2026, 12, 16)

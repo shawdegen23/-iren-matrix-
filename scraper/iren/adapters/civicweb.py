@@ -22,6 +22,7 @@ class CivicWeb(Adapter):
         todo = [(urljoin(base + "/", f"filepro/documents/{fid}/"), 0, "") for fid in self.p["folders"]]
         seen_folders, seen_docs = set(), set()
         max_depth = self.p.get("max_depth", 3)
+        include = re.compile(self.p["include"], re.I) if self.p.get("include") else None   # e.g. only City Council
         while todo:
             url, depth, path = todo.pop(0)
             if url in seen_folders:
@@ -40,7 +41,7 @@ class CivicWeb(Adapter):
                     seen_docs.add(doc_url)
                     label = f"{path} {text}".strip()
                     d = parse_date(text) or parse_date(path)
-                    if not self.in_range(d):
+                    if not self.in_range(d) or (include and not include.search(label)):
                         continue
                     yield DocRef(doc_url, label[:300], guess_doc_type(label), d, fiscal_year_for(d))
                 elif FOLDER.search(href) and depth < max_depth:
