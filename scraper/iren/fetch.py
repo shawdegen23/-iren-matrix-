@@ -36,7 +36,15 @@ def fetch_one(db, http, agency_id: int, ref, seen_hashes: set, stats: dict):
     ext = "pdf" if kind == "pdf" else "html"
     year = ref.meeting_date.year if ref.meeting_date else "undated"
     path = f"{agency_id}/{year}/{sha[:20]}.{ext}"
-    db.upload(path, data, "application/pdf" if kind == "pdf" else "text/html")
+    mb = len(data) / 1024 / 1024
+    note = None
+    if mb <= config.STORAGE_MAX_MB:
+        try:
+            db.upload(path, data, "application/pdf" if kind == "pdf" else "text/html")
+        except Exception as e:                     # storage refused (usually size): keep the text anyway
+            path, note = None, f"Copy not saved ({str(e)[:80]}). Page text kept; original is on the agency's site."
+    else:
+        path, note = None, f"Too large to keep a copy ({mb:.0f} MB). Page text kept; original is on the agency's site."
 
     total_chars = sum(len(p) for p in pages)
     screened = [screen_page(p) for p in pages]
@@ -46,7 +54,7 @@ def fetch_one(db, http, agency_id: int, ref, seen_hashes: set, stats: dict):
         "meeting_date": ref.meeting_date, "fiscal_year": ref.fiscal_year, "source_url": ref.url,
         "storage_path": path, "sha256": sha, "page_count": len(pages),
         "processing_status": "keyword_screened" if total_chars > 50 else "error",
-        "note": None if total_chars > 50 else "No text layer (scanned?). Needs OCR.",
+        "note": note if total_chars > 50 else "No text layer (scanned?). Needs OCR.",
         "keyword_hits": hits,
     }, on_conflict="agency_id,sha256", ignore_duplicates=True)
     if not doc:

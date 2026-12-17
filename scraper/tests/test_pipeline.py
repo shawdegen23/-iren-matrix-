@@ -198,3 +198,17 @@ def test_generic_site_names():
 
 def test_parse_day_month_year():
     assert parse_date("City Council - 16 Dec 2026 - Agenda") == date(2026, 12, 16)
+
+
+def test_large_file_keeps_text_without_copy(monkeypatch):
+    from iren import config
+    monkeypatch.setattr(config, "STORAGE_MAX_MB", 0.0001)
+    pdf = make_pdf(["Replace the failed chiller and rooftop units at the Simpson Center, budget FY2026-27."])
+    db = DryDB([])
+    http = FakeHttp({"big.pdf": FakeResp(content=pdf, ctype="application/pdf")})
+    stats = {"docs_new": 0, "pages_screened": 0}
+    assert fetch_one(db, http, 1, DocRef("https://agency.gov/big.pdf", "Packet", "agenda"), set(), stats)
+    doc = next(r for t, r in db.written if t == "documents")
+    assert doc["storage_path"] is None and "Too large" in doc["note"]
+    assert not any(t == "storage" for t, _ in db.written)
+    assert any(t == "document_pages" for t, _ in db.written)

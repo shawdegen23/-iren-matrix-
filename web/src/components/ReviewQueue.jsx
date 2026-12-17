@@ -10,7 +10,7 @@ export default function ReviewQueue({ agencies, onOpenSource, onChange }) {
   const name = (id) => agencies.find((a) => a.id === id)?.name;
 
   const load = async () => {
-    let q = supabase.from("signals").select("*, documents(id,title,doc_type,meeting_date,storage_path,source_url,fetched_at,sha256)")
+    let q = supabase.from("signals").select("*, documents(id,title,doc_type,meeting_date,storage_path,source_url,fetched_at,sha256,note)")
       .eq("review_status", "pending").order("confidence", { ascending: false }).limit(200);
     if (agency) q = q.eq("agency_id", agency);
     const { data } = await q;

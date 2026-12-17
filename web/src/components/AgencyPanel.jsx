@@ -16,7 +16,7 @@ export default function AgencyPanel({ agency, initialBuildingId, onClose, onOpen
       supabase.from("buildings").select("*").eq("agency_id", id).order("name"),
       supabase.from("documents").select("id,title,doc_type,meeting_date,fiscal_year,source_url,storage_path,page_count,keyword_hits,processing_status,fetched_at,sha256,note")
         .eq("agency_id", id).order("meeting_date", { ascending: false, nullsFirst: false }).limit(400),
-      supabase.from("signals").select("*, documents(id,title,doc_type,meeting_date,storage_path,source_url,fetched_at,sha256)")
+      supabase.from("signals").select("*, documents(id,title,doc_type,meeting_date,storage_path,source_url,fetched_at,sha256,note)")
         .eq("agency_id", id).neq("review_status", "rejected").order("created_at", { ascending: false }).limit(500),
       supabase.from("leads").select("*").eq("agency_id", id).order("score", { ascending: false, nullsFirst: false }),
     ]);

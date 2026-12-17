@@ -13,6 +13,9 @@ USER_AGENT = os.environ.get(
 )
 REQUEST_DELAY_S = float(os.environ.get("REQUEST_DELAY_S", "1.0"))  # politeness delay per host
 MAX_DOC_MB = 150   # master plans and budget books can be big
+# Largest file we keep a copy of in Supabase Storage (its per-file limit is 50 MB by default).
+# Bigger files keep their full page text and a link to the agency's original instead.
+STORAGE_MAX_MB = float(os.environ.get("STORAGE_MAX_MB", "49"))
 
 # Two-stage AI review: a cheap model reads every keyword hit, a stronger one checks what it flagged.
 TRIAGE_MODEL = os.environ.get("TRIAGE_MODEL", "claude-haiku-5-5")

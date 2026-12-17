@@ -258,3 +258,8 @@ td.hot { color: var(--signal); font-weight: 600; }
 td .score { width: 30px; height: 30px; margin-left: auto; }
 td .score b { width: 24px; height: 24px; font-size: 11px; }
 .b-lamps { display: flex; align-items: center; gap: 10px; padding: 2px 12px 0; margin: 6px 0 0; font-size: 13px; color: var(--soft); }
+
+/* stored page text (files too large to keep a copy of) */
+.page-text { align-self: stretch; justify-self: stretch; overflow: auto; background: var(--chrome); padding: 26px 32px; }
+.page-text pre { white-space: pre-wrap; font: 14px/1.65 "Public Sans", system-ui, sans-serif; color: var(--soft); max-width: 78ch; margin: 12px 0 0; }
+.page-text mark { background: rgba(255,159,107,.22); color: var(--text); border-radius: 3px; padding: 0 2px; box-shadow: 0 0 0 1px rgba(255,159,107,.5); }
