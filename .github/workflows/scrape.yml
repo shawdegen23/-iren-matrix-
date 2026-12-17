@@ -12,7 +12,7 @@ on:
         description: "Start date YYYY-MM-DD (backfill). Blank = last 21 days"
         default: ""
       agencies:
-        description: "Comma-separated agency names. Blank = all pilot agencies"
+        description: "Comma-separated agency names. Blank = every agency in sources.yaml"
         default: ""
       max_docs:
         description: "Cap new downloads per agency (blank = no cap)"
@@ -21,7 +21,7 @@ on:
         description: "Stages to run"
         default: "discover,fetch,review,link,score"
 
-concurrency: scraper-${{ inputs.agencies || 'pilot' }}   # one run per agency at a time; different agencies run in parallel
+concurrency: scraper-${{ inputs.agencies || 'all' }}   # one run per agency at a time; different agencies run in parallel
 
 jobs:
   scrape:
@@ -47,9 +47,10 @@ jobs:
       - run: python -m pytest -q tests
       - name: Run
         run: |
-          ARGS="--pilot --stages ${{ inputs.stages || 'discover,fetch,review,link,score' }}"
+          STAGES="${{ inputs.stages || 'discover,fetch,review,link,score' }}"
+          ARGS="--stages $STAGES"
           if [ "${{ github.event_name }}" = "schedule" ]; then
-            ARGS="$ARGS --mode weekly --days 21"
+            ARGS="$ARGS --mode weekly --days 21"            # every agency in sources.yaml
           else
             ARGS="$ARGS --mode ${{ inputs.mode }}"
             [ -n "${{ inputs.since }}" ]    && ARGS="$ARGS --since ${{ inputs.since }}" || ARGS="$ARGS --days 21"

@@ -21,9 +21,9 @@ San Bernardino County:
       doc_type: budget
 
 Fontana:
-  # Needs a Legistar token too (GitHub secret LEGISTAR_TOKEN_FONTANA), from the City Clerk.
-  - adapter: legistar
-    params: {client: fontana, bodies: ["City Council"]}
+  - adapter: granicus          # council agendas/minutes; no token needed
+    params: {publisher_urls: ["https://fontana.granicus.com/ViewPublisher.php?view_id=1"]}
+  # Optional: Legistar API (needs GitHub secret LEGISTAR_TOKEN_FONTANA from the City Clerk) for item-level staff reports.
   - adapter: static_pages      # CIP and budget documents in the city's Archive Center
     params:
       pages: ["https://www.fontanaca.gov/archive"]
@@ -55,3 +55,108 @@ Jurupa Area Recreation & Parks District:
       pages: ["https://jarpd.specialdistrict.org/board-meetings-and-minutes",
               "https://jarpd.specialdistrict.org/park-projects",
               "https://jarpd.specialdistrict.org/park-and-recreation-master-plan"]
+
+# ---------------- Cities (council packets and minutes from hosted meeting portals) ----------------
+# Not yet covered (own websites block bots, or no current meeting portal found): Riverside (City), Blythe,
+# Canyon Lake, Desert Hot Springs, Hemet, Indian Wells, Indio, La Quinta, Norco, Perris, Rancho Mirage,
+# San Jacinto, Barstow, Big Bear Lake, Chino Hills, Redlands, San Bernardino (City), Twentynine Palms, Yucaipa,
+# Apple Valley, Calimesa, Coachella, Hesperia, Jurupa Valley, Montclair, Rialto (old portals have no 2025 meetings).
+
+Adelanto:
+  - adapter: granicus
+    params: {publisher_urls: ["https://adelanto.granicus.com/ViewPublisher.php?view_id=1"]}
+
+
+Banning:
+  - adapter: granicus
+    params: {publisher_urls: ["https://banningca.granicus.com/ViewPublisher.php?view_id=1"]}
+
+Beaumont:
+  - adapter: escribe
+    params: {slug: beaumont}
+
+
+Cathedral City:
+  - adapter: primegov
+    params: {slug: cathedralcity}
+
+Chino:
+  - adapter: granicus
+    params: {publisher_urls: ["https://chino.granicus.com/ViewPublisher.php?view_id=1"]}
+
+
+Colton:
+  - adapter: civicclerk
+    params: {slug: coltonca}
+
+Corona:
+  - adapter: escribe
+    params: {slug: corona}
+
+Eastvale:
+  - adapter: civicclerk
+    params: {slug: eastvaleca}
+
+Grand Terrace:
+  - adapter: civicclerk
+    params: {slug: grandterraceca}
+
+
+Highland:
+  - adapter: civicclerk
+    params: {slug: highlandca}
+
+
+Lake Elsinore:
+  - adapter: primegov
+    params: {slug: lakeelsinore}
+
+Menifee:
+  - adapter: primegov
+    params: {slug: cityofmenifee}
+
+
+Moreno Valley:
+  - adapter: escribe
+    params: {slug: morenovalley}
+
+Murrieta:
+  - adapter: granicus
+    params: {publisher_urls: ["https://murrieta.granicus.com/ViewPublisher.php?view_id=1"]}
+
+Ontario:
+  - adapter: granicus
+    params: {publisher_urls: ["https://ontarioca.granicus.com/ViewPublisher.php?view_id=1"]}
+
+Palm Desert:
+  - adapter: escribe
+    params: {slug: palmdesert}
+
+Palm Springs:
+  - adapter: primegov
+    params: {slug: palmsprings}
+
+Rancho Cucamonga:
+  - adapter: primegov
+    params: {slug: ranchocucamonga}
+
+
+Temecula:
+  - adapter: granicus
+    params: {publisher_urls: ["https://temeculaca.granicus.com/ViewPublisher.php?view_id=1"]}
+
+Upland:
+  - adapter: escribe
+    params: {slug: upland}
+
+Victorville:
+  - adapter: primegov
+    params: {slug: victorvilleca}
+
+Wildomar:
+  - adapter: granicus
+    params: {publisher_urls: ["https://cityofwildomar.granicus.com/ViewPublisher.php?view_id=1"]}
+
+Yucca Valley:
+  - adapter: civicclerk
+    params: {slug: yuccavalleyca}

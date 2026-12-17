@@ -10,6 +10,8 @@ from bs4 import BeautifulSoup
 
 from .base import Adapter, DocRef, fiscal_year_for, parse_date
 
+COUNCIL = r"city council|town council|board of directors|board of trustees|board of supervisors|successor agency"
+
 
 class Granicus(Adapter):
     name = "granicus"
@@ -22,7 +24,7 @@ class Granicus(Adapter):
             for tr in soup.find_all("tr"):
                 text = re.sub(r"\s+", " ", tr.get_text(" ", strip=True))
                 d = parse_date(text)
-                if not self.in_range(d):
+                if not d or not self.in_range(d) or not re.search(self.p.get("bodies") or COUNCIL, text, re.I):
                     continue
                 name = text[:120]
                 for a in tr.find_all("a", href=True):
