@@ -4,3 +4,5 @@ pymupdf>=1.24
 pyyaml>=6
 playwright>=1.45   # only needed for Simbli school-district sources
 pytest>=8
+pandas>=2.2
+openpyxl>=3.1
