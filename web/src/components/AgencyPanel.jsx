@@ -5,7 +5,7 @@ import Lamps from "./Lamps.jsx";
 
 const TABS = ["Leads", "Buildings", "Signals", "Documents"];
 
-export default function AgencyPanel({ agency, onClose, onOpenSource, onChange }) {
+export default function AgencyPanel({ agency, initialBuildingId, onClose, onOpenSource, onChange }) {
   const [tab, setTab] = useState("Leads");
   const [data, setData] = useState(null);
   const [building, setBuilding] = useState(null);
@@ -21,6 +21,7 @@ export default function AgencyPanel({ agency, onClose, onOpenSource, onChange })
       supabase.from("leads").select("*").eq("agency_id", id).order("score", { ascending: false, nullsFirst: false }),
     ]);
     setData({ buildings: b.data || [], documents: d.data || [], signals: s.data || [], leads: l.data || [] });
+    if (initialBuildingId) setBuilding((b.data || []).find((x) => x.id === initialBuildingId) || null);
   };
   useEffect(() => { load(); }, [agency.id]);
   useEffect(() => {
@@ -93,6 +94,7 @@ export default function AgencyPanel({ agency, onClose, onOpenSource, onChange })
                 <Lamps electric={b.electric_eligible} gas={b.gas_eligible} />
                 <span className="row-main"><strong>{b.name}</strong>
                   <small>{[b.building_type, b.sq_ft && `${b.sq_ft.toLocaleString()} sq ft`, b.year_built && `built ${b.year_built}`,
+                           b.est_eui_kbtu_sf && `${Number(b.est_eui_kbtu_sf).toFixed(0)} kBtu/sq ft`,
                            b.source === "documents" && "from documents"].filter(Boolean).join(", ") || "No details yet"}</small></span>
               </button>
             )) : <Empty kind="buildings" agency={agency} />)}
@@ -125,10 +127,14 @@ function BuildingDetail({ b, signals, leads, onBack, onOpenSource }) {
   const facts = [
     ["Type", b.building_type], ["Address", b.address], ["Size", b.sq_ft && `${b.sq_ft.toLocaleString()} sq ft`],
     ["Year built", b.year_built], ["Pool", b.has_pool == null ? null : b.has_pool ? "Yes" : "No"],
-    ["Electric", b.electric_utility], ["Gas", b.gas_utility],
+    ["Electric utility", b.electric_utility], ["Gas utility", b.gas_utility],
     ["Four walls", b.four_walls == null ? null : b.four_walls ? "Yes" : "No"],
     ["Last upgrade", b.last_known_upgrade_year],
-    ["Energy use", b.est_eui_kbtu_sf && `${b.est_eui_kbtu_sf} kBtu/sq ft/yr (${b.est_source || "estimate"})`],
+    ["Energy use", b.est_eui_kbtu_sf && `${Number(b.est_eui_kbtu_sf).toFixed(1)} kBtu/sq ft/yr`],
+    ["Electricity", b.annual_kwh && `${Math.round(b.annual_kwh).toLocaleString()} kWh/yr`],
+    ["Gas", b.annual_therms && `${Math.round(b.annual_therms).toLocaleString()} therms/yr`],
+    ["ENERGY STAR", b.energy_star_score != null ? `${b.energy_star_score} of 100` : null],
+    ["Energy source", b.est_source],
   ];
   return (
     <div className="panel-body">
@@ -137,7 +143,10 @@ function BuildingDetail({ b, signals, leads, onBack, onOpenSource }) {
         All buildings
       </button>
       <h3 className="b-title">{b.name}</h3>
+      <p className="b-lamps"><Lamps electric={b.electric_eligible} gas={b.gas_eligible} />
+        {b.electric_eligible && b.gas_eligible ? "Electric and gas count" : b.electric_eligible ? "Electric counts" : b.gas_eligible ? "Gas counts" : b.electric_utility || b.gas_utility ? "Neither fuel counts" : "Utility not checked yet"}</p>
       {b.source === "documents" && <p className="note">Added because the documents mention it. Location and details still need filling in.</p>}
+      {b.notes && b.source !== "documents" && <p className="note">{b.notes}</p>}
       <dl className="facts">
         {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className={v == null ? "muted" : ""}>{v ?? "Unknown"}</dd></div>)}
       </dl>

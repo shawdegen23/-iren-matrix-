@@ -249,3 +249,12 @@ tbody tr:hover, tbody tr:focus-visible { background: var(--chrome); }
   .with-panel .portfolio, .with-panel .review-page { right: 0; }
   .viewer { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
 }
+
+/* buildings matrix */
+.table-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 26px 0 12px; }
+.table-tools .search { width: 300px; margin: 0; }
+.table-tools .chk { color: var(--soft); }
+td.hot { color: var(--signal); font-weight: 600; }
+td .score { width: 30px; height: 30px; margin-left: auto; }
+td .score b { width: 24px; height: 24px; font-size: 11px; }
+.b-lamps { display: flex; align-items: center; gap: 10px; padding: 2px 12px 0; margin: 6px 0 0; font-size: 13px; color: var(--soft); }

@@ -6,6 +6,7 @@ import MapView from "./components/MapView.jsx";
 import GraphView from "./components/GraphView.jsx";
 import Portfolio from "./components/Portfolio.jsx";
 import ReviewQueue from "./components/ReviewQueue.jsx";
+import BuildingsView from "./components/BuildingsView.jsx";
 import AgencyPanel from "./components/AgencyPanel.jsx";
 import SourceViewer from "./components/SourceViewer.jsx";
 
@@ -14,6 +15,7 @@ export default function App() {
   const [view, setView] = useState("map");
   const [agencies, setAgencies] = useState([]);
   const [selected, setSelected] = useState(null);
+  const [buildingId, setBuildingId] = useState(null);   // open this building in the agency panel
   const [source, setSource] = useState(null);
   const [filters, setFilters] = useState({ q: "", types: [], pilotOnly: false, fit: [] });
   const [pending, setPending] = useState(0);
@@ -56,11 +58,12 @@ export default function App() {
                onSignOut={() => supabase.auth.signOut()} />
       <main className={`stage ${agency ? "with-panel" : ""}`}>
         {loadError && <div className="error-bar">Couldn't load agencies: {loadError}</div>}
-        {view === "map" && <MapView agencies={visible} selected={selected} onSelect={setSelected} />}
+        {view === "map" && <MapView agencies={visible} selected={selected} onSelect={(id) => { setBuildingId(null); setSelected(id); }} onSelectBuilding={(aid, bid) => { setBuildingId(bid); setSelected(aid); }} />}
         {view === "graph" && <GraphView agencies={visible} selected={selected} onSelect={setSelected} />}
         {view === "portfolio" && <Portfolio agencies={agencies} onSelect={setSelected} />}
+        {view === "buildings" && <BuildingsView agencies={agencies} onOpen={(aid, bid) => { setBuildingId(bid); setSelected(aid); }} />}
         {view === "review" && <ReviewQueue agencies={agencies} onOpenSource={setSource} onChange={reload} />}
-        {agency && <AgencyPanel key={agency.id} agency={agency} onClose={() => setSelected(null)} onOpenSource={setSource} onChange={reload} />}
+        {agency && <AgencyPanel key={`${agency.id}-${buildingId}`} agency={agency} initialBuildingId={buildingId} onClose={() => { setSelected(null); setBuildingId(null); }} onOpenSource={setSource} onChange={reload} />}
       </main>
       {source && <SourceViewer {...source} onClose={() => setSource(null)} />}
     </div>

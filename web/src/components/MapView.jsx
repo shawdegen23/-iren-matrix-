@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import maplibregl from "maplibre-gl";
-import { FIT, TYPE_LABEL } from "../lib.js";
+import { supabase, FIT, TYPE_LABEL } from "../lib.js";
 
 // CARTO Dark Matter without labels: free, no key. We add our own quiet town names.
 const STYLE = "https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json";
@@ -51,7 +51,7 @@ async function loadCounties() {
 const lamps = (fit) =>
   `<span class="lamps"><i class="e ${fit === "both" || fit === "electric" ? "on" : ""}"></i><i class="g ${fit === "both" || fit === "gas" ? "on" : ""}"></i></span>`;
 
-export default function MapView({ agencies, selected, onSelect, panelOpen }) {
+export default function MapView({ agencies, selected, onSelect, onSelectBuilding }) {
   const box = useRef(null);
   const map = useRef(null);
   const ready = useRef(false);
@@ -130,6 +130,25 @@ export default function MapView({ agencies, selected, onSelect, panelOpen }) {
         "text-font": ["Montserrat Regular", "Open Sans Regular"], "text-max-width": 10,
       }, paint: { "text-color": "#C3CEE0", "text-halo-color": INK, "text-halo-width": 1.4 } });
 
+      // Buildings: small dots from zoom 9.5, coloured by which fuels count at that address, sized by energy use.
+      const { data: bl } = await supabase.from("buildings").select("id,agency_id,name,lat,lng,electric_eligible,gas_eligible,est_eui_kbtu_sf").not("lat", "is", null).limit(5000);
+      m.addSource("buildings", { type: "geojson", data: { type: "FeatureCollection", features: (bl || []).map((b) => ({
+        type: "Feature", geometry: { type: "Point", coordinates: [b.lng, b.lat] },
+        properties: { id: b.id, agency_id: b.agency_id, name: b.name, eui: b.est_eui_kbtu_sf || 0,
+                      fit: b.electric_eligible && b.gas_eligible ? "both" : b.electric_eligible ? "electric" : b.gas_eligible ? "gas" : "none" } })) } });
+      m.addLayer({ id: "bldg", type: "circle", source: "buildings", minzoom: 9.5, paint: {
+        "circle-color": fitColor, "circle-opacity": 0.85,
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 9.5, 2.2, 14, ["+", 4, ["min", 6, ["/", ["get", "eui"], 25]]]],
+        "circle-stroke-color": INK, "circle-stroke-width": 0.8,
+      } }, "glow");
+      m.addLayer({ id: "bldg-names", type: "symbol", source: "buildings", minzoom: 12.5, layout: {
+        "text-field": ["get", "name"], "text-size": 10.5, "text-offset": [0, 0.9], "text-anchor": "top",
+        "text-font": ["Montserrat Regular", "Open Sans Regular"], "text-max-width": 9,
+      }, paint: { "text-color": "#9FB0C9", "text-halo-color": INK, "text-halo-width": 1.2 } });
+      m.on("click", "bldg", (e) => onSelectBuilding?.(e.features[0].properties.agency_id, e.features[0].properties.id));
+      m.on("mouseenter", "bldg", () => (m.getCanvas().style.cursor = "pointer"));
+      m.on("mouseleave", "bldg", () => (m.getCanvas().style.cursor = ""));
+
       const pop = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 12, className: "tip" });
       m.on("mousemove", "core", (e) => {
         const p = e.features[0].properties;
@@ -139,7 +158,7 @@ export default function MapView({ agencies, selected, onSelect, panelOpen }) {
       });
       m.on("mouseleave", "core", () => { m.getCanvas().style.cursor = ""; pop.remove(); });
       m.on("click", "core", (e) => onSelect(e.features[0].properties.id));
-      m.on("click", (e) => { if (!m.queryRenderedFeatures(e.point, { layers: ["core"] }).length) onSelect(null); });
+      m.on("click", (e) => { if (!m.queryRenderedFeatures(e.point, { layers: ["core", "bldg"] }).length) onSelect(null); });
 
       ready.current = true;
       const pts = latest.current.filter((a) => a.lat);

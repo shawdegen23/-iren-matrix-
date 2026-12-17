@@ -4,6 +4,7 @@ import Lamps from "./Lamps.jsx";
 const VIEWS = [
   { id: "map", label: "Map" },
   { id: "graph", label: "Connections" },
+  { id: "buildings", label: "Buildings" },
   { id: "portfolio", label: "Portfolio" },
   { id: "review", label: "Review" },
 ];
