@@ -30,22 +30,14 @@ Fontana:
       follow: "Archive\\.aspx\\?AMID="
       include: "capital|budget|cip"
 
-Corona-Norco USD:
-  - adapter: simbli
-    params: {listing_url: "https://simbli.eboardsolutions.com/SB_Meetings/SB_MeetingListing.aspx?S=36030741"}
-
-Temecula Valley USD:
-  - adapter: simbli
-    params: {listing_url: "https://simbli.eboardsolutions.com/SB_Meetings/SB_MeetingListing.aspx?S=36030186"}
-
-Murrieta Valley USD:
-  - adapter: simbli            # 2021-present
-    params: {listing_url: "https://simbli.eboardsolutions.com/SB_Meetings/SB_MeetingListing.aspx?S=36030338"}
-  - adapter: static_pages      # older minutes posted as PDFs on the district site
-    params:
-      pages: ["https://www.murrieta.k12.ca.us/fs/pages/3905"]
-      include: "minutes"
-      doc_type: minutes
+# School districts (Corona-Norco, Temecula Valley, Murrieta Valley USD): board agendas are on Simbli,
+# which blocks automated visitors (Incapsula), and the districts' bond pages either block bots (403) or
+# load their document lists with JavaScript. Not scraped for now. Options: ask each district's
+# facilities/bond office for a document list, or add their projects from state CEQA filings.
+#
+# Corona-Norco USD:   simbli S=36030741; Measure GG oversight page (JS-rendered)
+# Temecula Valley USD: simbli S=36030186; CEQA: TVHS Modernization 2026, Margarita MS Renovation
+# Murrieta Valley USD: simbli S=36030338; Measure BB meetings page returns 403
 
 Riverside Community College District:
   - adapter: static_pages      # agenda packets + certified minutes, 2019-present and archive
