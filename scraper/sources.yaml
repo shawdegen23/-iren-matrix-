@@ -8,6 +8,8 @@ Riverside County:
   # Capital projects also come through the Form 11s above, e.g. the FY25/26 Sheriff CIP item (2026-03-24).
 
 San Bernardino County:
+  # Legistar's Web API needs a token for this client: ask the Clerk of the Board for one and add it as the
+  # GitHub secret LEGISTAR_TOKEN_SANBERNARDINO (and pass it through in scrape.yml).
   - adapter: legistar
     params: {client: sanbernardino, bodies: ["Board of Supervisors"]}
   - adapter: granicus          # older agendas (pre-Legistar)
@@ -19,6 +21,7 @@ San Bernardino County:
       doc_type: budget
 
 Fontana:
+  # Needs a Legistar token too (GitHub secret LEGISTAR_TOKEN_FONTANA), from the City Clerk.
   - adapter: legistar
     params: {client: fontana, bodies: ["City Council"]}
   - adapter: static_pages      # CIP and budget documents in the city's Archive Center
