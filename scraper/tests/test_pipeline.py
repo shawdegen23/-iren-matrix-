@@ -187,3 +187,10 @@ def test_review_keeps_first_pass_when_verify_fails():
     out = review.review_document(rv, {"name": "Test", "agency_type": "city", "county": "Riverside"},
                                  {"title": "Agenda", "doc_type": "agenda"}, pages)
     assert len(out) == 1 and rv.verify_errors
+
+
+def test_generic_site_names():
+    from iren.link import GENERIC
+    assert GENERIC.search("County facilities") and GENERIC.search("Various sites") and GENERIC.search("City")
+    assert not GENERIC.search("County Farm Central Plant")
+    assert not GENERIC.search("City Hall")

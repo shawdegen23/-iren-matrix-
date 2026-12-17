@@ -1,7 +1,11 @@
 """Connect signals to buildings, and signals to each other over time (the 'brain' links)."""
 import re
 
-GENERIC = re.compile(r"^(various|multiple|all|county|city|district)\b|facilities$|^n/?a$", re.I)
+# Only skip names that are generic on their own ("County facilities", "Various sites"), not real
+# places that happen to start with those words ("County Farm Central Plant").
+GENERIC = re.compile(r"^(various|multiple|all|countywide|citywide|districtwide)\b|"
+                     r"^(the )?(county|city|district|college|school)( (facilities|buildings|sites|wide))?$|^n/?a$", re.I)
+MATCH_THRESHOLD = 0.6   # 0.45 merged "Norco College F2 Central Plant" into "Central Plant F-1"
 
 
 def match_buildings(db, agency_id: int, create_stubs=True):
@@ -14,7 +18,7 @@ def match_buildings(db, agency_id: int, create_stubs=True):
         site = (s["site_text"] or "").strip()
         if len(site) < 4 or GENERIC.search(site):
             continue
-        bid = db.rpc("match_building", {"p_agency_id": agency_id, "p_site_text": site})
+        bid = db.rpc("match_building", {"p_agency_id": agency_id, "p_site_text": site, "p_threshold": MATCH_THRESHOLD})
         if not bid and create_stubs:
             row = db.insert("buildings", {"agency_id": agency_id, "name": site[:200], "source": "documents",
                                           "data_confidence": "low",
