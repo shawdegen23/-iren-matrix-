@@ -114,6 +114,7 @@ def load_cde(http):
             "site_kind": "campus", "building_type": f"school ({(x.get('SchoolLevel') or x.get('SchoolType') or '').lower()})",
             "address": f"{x['Street']}, {x['City']}, CA {str(x['Zip'])[:5]}", "lat": float(x["Latitude"]),
             "lng": float(x["Longitude"]), "four_walls": True, "source": "cde", "data_confidence": "medium",
+            "benchmarked": False,
             "notes": f"Enrollment {enroll} (CDE 2025-26)." if enroll else None,
         })
     log.info("Schools: %d active sites in the two counties, %d for I-REN districts", len(feats), len(rows))

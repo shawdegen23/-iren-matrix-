@@ -33,7 +33,8 @@ class DB:
         r = self.c.post(f"{self.url}/rest/v1/{table}", params=params,
                         headers={**self.h, "Prefer": ",".join(prefer), "Content-Type": "application/json"},
                         content=json.dumps(rows, default=str))
-        r.raise_for_status()
+        if r.status_code >= 400:
+            raise RuntimeError(f"insert into {table} failed ({r.status_code}): {r.text[:500]}")
         return r.json() if returning else []
 
     def update(self, table: str, match: dict, values: dict):
