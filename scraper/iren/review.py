@@ -71,6 +71,7 @@ class Reviewer:
             raise RuntimeError("Set ANTHROPIC_API_KEY")
         self.c = httpx.Client(timeout=180)
         self.cost = 0.0
+        self.verify_errors = []
 
     def call(self, model: str, system: str, user: str, max_tokens=4000) -> list:
         r = self.c.post("https://api.anthropic.com/v1/messages", headers={
@@ -78,7 +79,9 @@ class Reviewer:
             json={"model": model, "max_tokens": max_tokens, "system": system,
                   "tools": [TOOL], "tool_choice": {"type": "tool", "name": "report_signals"},
                   "messages": [{"role": "user", "content": user}]})
-        r.raise_for_status()
+        if r.status_code >= 400:
+            # Keep the API's own explanation; a bare "400 Bad Request" says nothing.
+            raise RuntimeError(f"{model} returned {r.status_code}: {r.text[:600]}")
         body = r.json()
         u = body.get("usage", {})
         pin, pout = config.PRICES.get(model, (3, 15))
@@ -142,10 +145,15 @@ def review_document(rv: Reviewer, agency: dict, doc: dict, pages: dict, two_stag
                   + "\n\nRe-read the pages below. Return the corrected final list: drop anything that is not a "
                     "real building/field energy project signal, fix wrong fields, merge duplicates, and add any "
                     "clear signal that was missed. Keep quotes exact.\n\n" + _pages_block(cited))
-        candidates = rv.call(config.VERIFY_MODEL, GUIDE, prompt)
-        candidates = [c for c in candidates if c.get("page_number") in pages
-                      and quote_on_page(c.get("quote", ""), pages[c["page_number"]])]
-        model = f"{config.TRIAGE_MODEL} > {config.VERIFY_MODEL}"
+        try:
+            checked = rv.call(config.VERIFY_MODEL, GUIDE, prompt)
+            candidates = [c for c in checked if c.get("page_number") in pages
+                          and quote_on_page(c.get("quote", ""), pages[c["page_number"]])]
+            model = f"{config.TRIAGE_MODEL} > {config.VERIFY_MODEL}"
+        except Exception as e:
+            # Second opinion failed: keep the first reader's flags (quotes already verified) rather than lose them.
+            log.warning("verify pass failed, keeping first-pass flags: %s", e)
+            rv.verify_errors.append(str(e)[:600])
     for c in candidates:
         c["model"] = model
     return candidates
@@ -180,3 +188,5 @@ def review_pending(db, rv: Reviewer, agency: dict, stats: dict, limit=None, two_
         db.update("documents", {"id": doc["id"]}, {"processing_status": "ai_reviewed"})
         stats["signals_new"] += len(sig_rows)
     stats["est_cost_usd"] = round(rv.cost, 4)
+    if rv.verify_errors:
+        stats["errors"].append({"stage": "verify", "count": len(rv.verify_errors), "first": rv.verify_errors[0]})

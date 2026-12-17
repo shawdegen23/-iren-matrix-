@@ -138,7 +138,7 @@ def test_fetch_one_stores_copy_pages_and_hits():
 # ---------- AI review (fake model) ----------
 class FakeReviewer(review.Reviewer):
     def __init__(self, answers):
-        self.answers, self.cost, self.calls = list(answers), 0.0, []
+        self.answers, self.cost, self.calls, self.verify_errors = list(answers), 0.0, [], []
 
     def call(self, model, system, user, max_tokens=4000):
         self.calls.append(model)
@@ -169,3 +169,21 @@ def test_score_respects_utility_fit():
     assert score.score_building(b_muni, boiler)["score"] > 0            # gas measure still counts on SoCalGas
     done = lighting + [{"signal_type": "completed_upgrade", "measure": "lighting", "confidence": 1, "review_status": "confirmed"}]
     assert score.score_building(b_sce, done)["score"] < score.score_building(b_sce, lighting)["score"]
+
+
+def test_review_keeps_first_pass_when_verify_fails():
+    pages = {2: "Facilities: replace the 1990 rooftop units at Fire Station 12. Budget $450,000 in FY2026-27."}
+    good = {"page_number": 2, "quote": "replace the 1990 rooftop units at Fire Station 12", "site_text": "Fire Station 12",
+            "signal_type": "budgeted", "measure": "hvac", "fuel": "both", "program_fit": "nmec", "confidence": 0.8}
+
+    class Flaky(FakeReviewer):
+        def call(self, model, system, user, max_tokens=4000):
+            if len(self.calls) == 1:
+                self.calls.append(model)
+                raise RuntimeError("400: bad request")
+            return super().call(model, system, user, max_tokens)
+
+    rv = Flaky([[good]])
+    out = review.review_document(rv, {"name": "Test", "agency_type": "city", "county": "Riverside"},
+                                 {"title": "Agenda", "doc_type": "agenda"}, pages)
+    assert len(out) == 1 and rv.verify_errors
