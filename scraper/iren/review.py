@@ -72,13 +72,21 @@ class Reviewer:
         self.c = httpx.Client(timeout=180)
         self.cost = 0.0
         self.verify_errors = []
+        self.auto_only = set()
 
     def call(self, model: str, system: str, user: str, max_tokens=4000) -> list:
-        r = self.c.post("https://api.anthropic.com/v1/messages", headers={
-            "x-api-key": self.key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-            json={"model": model, "max_tokens": max_tokens, "system": system,
-                  "tools": [TOOL], "tool_choice": {"type": "tool", "name": "report_signals"},
-                  "messages": [{"role": "user", "content": user}]})
+        # Some models only accept tool_choice "auto"; remember which and ask in the prompt instead.
+        forced = model not in self.auto_only
+        body = {"model": model, "max_tokens": max_tokens,
+                "system": system + "\n\nAlways answer by calling the report_signals tool, with an empty list if nothing qualifies.",
+                "tools": [TOOL], "tool_choice": {"type": "tool", "name": "report_signals"} if forced else {"type": "auto"},
+                "messages": [{"role": "user", "content": user}]}
+        headers = {"x-api-key": self.key, "anthropic-version": "2023-06-01", "content-type": "application/json"}
+        r = self.c.post("https://api.anthropic.com/v1/messages", headers=headers, json=body)
+        if forced and r.status_code == 400 and "tool_choice" in r.text:
+            self.auto_only.add(model)
+            body["tool_choice"] = {"type": "auto"}
+            r = self.c.post("https://api.anthropic.com/v1/messages", headers=headers, json=body)
         if r.status_code >= 400:
             # Keep the API's own explanation; a bare "400 Bad Request" says nothing.
             raise RuntimeError(f"{model} returned {r.status_code}: {r.text[:600]}")
@@ -183,7 +191,7 @@ def review_pending(db, rv: Reviewer, agency: dict, stats: dict, limit=None, two_
             "fiscal_year": s.get("fiscal_year") or doc.get("fiscal_year"), "amount_usd": s.get("amount_usd"),
             "timing_note": s.get("timing_note"), "model": s["model"],
             "confidence": max(0, min(1, float(s.get("confidence", 0.5)))), "quote_verified": True,
-        } for s in found]
+        } for s in found if float(s.get("confidence", 0.5)) >= config.MIN_CONFIDENCE]
         db.insert("signals", sig_rows, returning=False)
         db.update("documents", {"id": doc["id"]}, {"processing_status": "ai_reviewed"})
         stats["signals_new"] += len(sig_rows)

@@ -138,7 +138,7 @@ def test_fetch_one_stores_copy_pages_and_hits():
 # ---------- AI review (fake model) ----------
 class FakeReviewer(review.Reviewer):
     def __init__(self, answers):
-        self.answers, self.cost, self.calls, self.verify_errors = list(answers), 0.0, [], []
+        self.answers, self.cost, self.calls, self.verify_errors, self.auto_only = list(answers), 0.0, [], [], set()
 
     def call(self, model, system, user, max_tokens=4000):
         self.calls.append(model)

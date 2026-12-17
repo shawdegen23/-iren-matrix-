@@ -18,6 +18,9 @@ MAX_DOC_MB = 80
 TRIAGE_MODEL = os.environ.get("TRIAGE_MODEL", "claude-haiku-5-5")
 VERIFY_MODEL = os.environ.get("VERIFY_MODEL", "claude-sonnet-5-5")
 
+# Flags below this confidence are dropped (both models tend to report weak maybes at 0.1-0.2).
+MIN_CONFIDENCE = float(os.environ.get("MIN_CONFIDENCE", "0.3"))
+
 # USD per million tokens (input, output). Used only for the cost estimate in scrape_runs.
 # Check current pricing and override with env vars if these differ.
 PRICES = {

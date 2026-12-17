@@ -21,7 +21,7 @@ on:
         description: "Stages to run"
         default: "discover,fetch,review,link,score"
 
-concurrency: scraper             # never two runs at once
+concurrency: scraper-${{ inputs.agencies || 'pilot' }}   # one run per agency at a time; different agencies run in parallel
 
 jobs:
   scrape:
