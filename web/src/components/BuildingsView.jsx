@@ -19,7 +19,7 @@ const COLS = [
 ];
 const fmt = (n) => (n == null ? "–" : Math.round(n).toLocaleString());
 
-export default function BuildingsView({ agencies, onOpen }) {
+export default function BuildingsView({ agencies, visible, onOpen }) {
   const [rows, setRows] = useState(null);
   const [sort, setSort] = useState({ k: "eui", dir: -1 });
   const [q, setQ] = useState("");
@@ -48,7 +48,9 @@ export default function BuildingsView({ agencies, onOpen }) {
   const shown = useMemo(() => {
     if (!rows) return [];
     const t = q.trim().toLowerCase();
+    const ids = new Set((visible || agencies).map((a) => a.id));
     return rows
+      .filter((r) => ids.has(r.agency_id))
       .filter((r) => (!t || `${r.name} ${r.agency} ${r.type}`.toLowerCase().includes(t))
         && (!measuredOnly || r.benchmarked) && (!eligibleOnly || r.electric_eligible || r.gas_eligible))
       .sort((a, b) => {
@@ -56,7 +58,7 @@ export default function BuildingsView({ agencies, onOpen }) {
         const y = b[sort.k] ?? (COLS.find((c) => c.k === sort.k)?.num ? -Infinity : "");
         return (x > y ? 1 : x < y ? -1 : 0) * sort.dir;
       });
-  }, [rows, q, sort, measuredOnly, eligibleOnly]);
+  }, [rows, q, sort, measuredOnly, eligibleOnly, visible]);
 
   const measured = rows?.filter((r) => r.benchmarked).length || 0;
 

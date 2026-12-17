@@ -60,9 +60,9 @@ export default function App() {
         {loadError && <div className="error-bar">Couldn't load agencies: {loadError}</div>}
         {view === "map" && <MapView agencies={visible} total={agencies.length} selected={selected} onSelect={(id) => { setBuildingId(null); setSelected(id); }} onSelectBuilding={(aid, bid) => { setBuildingId(bid); setSelected(aid); }} />}
         {view === "graph" && <GraphView agencies={visible} selected={selected} onSelect={setSelected} />}
-        {view === "portfolio" && <Portfolio agencies={agencies} onSelect={setSelected} />}
-        {view === "buildings" && <BuildingsView agencies={agencies} onOpen={(aid, bid) => { setBuildingId(bid); setSelected(aid); }} />}
-        {view === "review" && <ReviewQueue agencies={agencies} onOpenSource={setSource} onChange={reload} />}
+        {view === "portfolio" && <Portfolio agencies={visible} onSelect={setSelected} />}
+        {view === "buildings" && <BuildingsView agencies={agencies} visible={visible} onOpen={(aid, bid) => { setBuildingId(bid); setSelected(aid); }} />}
+        {view === "review" && <ReviewQueue agencies={agencies} visible={visible} onOpenSource={setSource} onChange={reload} />}
         {agency && <AgencyPanel key={`${agency.id}-${buildingId}`} agency={agency} initialBuildingId={buildingId} onClose={() => { setSelected(null); setBuildingId(null); }} onOpenSource={setSource} onChange={reload} />}
       </main>
       {source && <SourceViewer {...source} onClose={() => setSource(null)} />}

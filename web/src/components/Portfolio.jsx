@@ -22,10 +22,12 @@ export default function Portfolio({ agencies, onSelect }) {
 
   useEffect(() => {
     supabase.from("leads").select("*, agencies(name), buildings(name)").not("status", "in", "(dropped,enrolled)")
-      .order("score", { ascending: false, nullsFirst: false }).limit(25).then(({ data }) => setLeads(data || []));
+      .order("score", { ascending: false, nullsFirst: false }).limit(500).then(({ data }) => setLeads(data || []));
     supabase.from("scrape_runs").select("*").order("started_at", { ascending: false }).limit(5).then(({ data }) => setRuns(data || []));
   }, []);
 
+  const ids = useMemo(() => new Set(agencies.map((a) => a.id)), [agencies]);
+  const shownLeads = leads.filter((l) => ids.has(l.agency_id));
   const rows = useMemo(() => [...agencies].sort((a, b) => {
     const x = a[sort.k] ?? (COLS.find((c) => c.k === sort.k)?.num ? -1 : "");
     const y = b[sort.k] ?? (COLS.find((c) => c.k === sort.k)?.num ? -1 : "");
@@ -52,9 +54,9 @@ export default function Portfolio({ agencies, onSelect }) {
 
       <section>
         <h2>Top leads</h2>
-        {leads.length ? (
+        {shownLeads.length ? (
           <ol className="lead-list">
-            {leads.map((l) => (
+            {shownLeads.slice(0, 25).map((l) => (
               <li key={l.id}><button className="row lead" onClick={() => onSelect(l.agency_id)}>
                 <Score v={l.score} />
                 <span className="row-main"><strong>{l.title}</strong>

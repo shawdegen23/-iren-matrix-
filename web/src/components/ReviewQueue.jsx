@@ -4,20 +4,21 @@ import SignalCard from "./SignalCard.jsx";
 
 // Every AI flag waits here until someone confirms or rejects it. That feedback is how the
 // keywords and prompts get tuned in the first month.
-export default function ReviewQueue({ agencies, onOpenSource, onChange }) {
+export default function ReviewQueue({ agencies, visible, onOpenSource, onChange }) {
   const [rows, setRows] = useState(null);
   const [agency, setAgency] = useState("");
   const name = (id) => agencies.find((a) => a.id === id)?.name;
 
   const load = async () => {
     let q = supabase.from("signals").select("*, documents(id,title,doc_type,meeting_date,storage_path,source_url,fetched_at,sha256,note)")
-      .eq("review_status", "pending").order("confidence", { ascending: false }).limit(200);
+      .eq("review_status", "pending").order("confidence", { ascending: false }).limit(1000);
     if (agency) q = q.eq("agency_id", agency);
     const { data } = await q;
     setRows(data || []);
   };
   useEffect(() => { load(); }, [agency]);
 
+  const shown = rows && rows.filter((s) => !visible || visible.some((a) => a.id === s.agency_id));
   return (
     <div className="review-page">
       <header>
@@ -28,12 +29,12 @@ export default function ReviewQueue({ agencies, onOpenSource, onChange }) {
           {agencies.filter((a) => a.signal_count > 0).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
       </header>
-      {rows === null ? <p className="muted">Loading…</p> : rows.length ? (
+      {rows === null ? <p className="muted">Loading…</p> : shown.length ? (
         <div className="review-list">
-          {rows.map((s) => <SignalCard key={s.id} s={s} agencyName={name(s.agency_id)} onOpenSource={onOpenSource}
+          {shown.map((s) => <SignalCard key={s.id} s={s} agencyName={name(s.agency_id)} onOpenSource={onOpenSource}
                                        onChange={() => { load(); onChange(); }} />)}
         </div>
-      ) : <p className="empty">Nothing waiting for review. New flags land here after each scraper run.</p>}
+      ) : <p className="empty">{rows.length ? "No flags waiting for the agencies in your current filter." : "Nothing waiting for review. New flags land here after each scraper run."}</p>}
     </div>
   );
 }

@@ -14,7 +14,7 @@ export default function Sidebar({ view, setView, pending, filters, setFilters, a
   const toggle = (key, val) =>
     setFilters((f) => ({ ...f, [key]: f[key].includes(val) ? f[key].filter((x) => x !== val) : [...f[key], val] }));
   const count = (fn) => agencies.filter(fn).length;
-  const spatial = view === "map" || view === "graph";
+  const spatial = true;   // the sidebar filters apply on every page
 
   return (
     <aside className="rail">
