@@ -22,6 +22,7 @@ export default function GraphView({ agencies, selected, onSelect, onSelectBuildi
   const [data, setData] = useState({ buildings: [], signals: [], links: [] });
   const [focus, setFocus] = useState(null);        // node id the view is isolated to, e.g. "agency:12"
   const [hover, setHover] = useState(null);
+  const nodeCache = useRef(new Map());              // same node objects across clicks, so they can glide
 
   useEffect(() => {
     const ro = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width, h: e.contentRect.height }));
@@ -74,8 +75,38 @@ export default function GraphView({ agencies, selected, onSelect, onSelectBuildi
     const keep = new Set();
     const walk = (id) => { keep.add(id); tree.get(id).children.forEach(walk); };
     walk(rootId);
-    const nodes = [...keep].map((id) => { const n = tree.get(id); return { id, kind: n.kind, label: n.label, ref: n.ref, bid: n.bid, color: n.color, pilot: n.pilot, weight: n.weight, signal: n.signal, dim: n.dim }; });
-    const links = nodes.filter((n) => n.id !== rootId).map((n) => ({ source: tree.get(n.id).parent, target: n.id }));
+    // Radial tree: the focused node in the middle, each level on its own ring, each branch given
+    // a slice of the circle in proportion to how many leaves it holds.
+    const leaves = new Map();
+    const countLeaves = (id) => { const c = tree.get(id).children; const v = c.length ? c.reduce((t, k) => t + countLeaves(k), 0) : 1; leaves.set(id, v); return v; };
+    countLeaves(rootId);
+    const target = new Map([[rootId, { x: 0, y: 0, depth: 0 }]]);
+    const total = leaves.get(rootId);
+    const ring = (d) => (d === 0 ? 0 : 70 + (d - 1) * 95 + Math.min(220, total * 1.6) * (d / 3));
+    const place = (id, a0, a1, depth) => {
+      let a = a0;
+      tree.get(id).children.forEach((c) => {
+        const span = ((a1 - a0) * leaves.get(c)) / leaves.get(id);
+        const mid = a + span / 2, r = ring(depth + 1);
+        target.set(c, { x: r * Math.cos(mid), y: r * Math.sin(mid), depth: depth + 1 });
+        place(c, a, a + span, depth + 1);
+        a += span;
+      });
+    };
+    place(rootId, -Math.PI / 2, (3 * Math.PI) / 2, 0);
+    const nodes = [...keep].map((id) => {
+      const n = tree.get(id);
+      let o = nodeCache.current.get(id);
+      if (!o) {                                     // new node: start at its parent's current spot so it grows out
+        const par = nodeCache.current.get(n.parent);
+        o = { id, x: par?.x ?? 0, y: par?.y ?? 0, fx: par?.x ?? 0, fy: par?.y ?? 0 };
+        nodeCache.current.set(id, o);
+      }
+      Object.assign(o, { kind: n.kind, label: n.label, ref: n.ref, bid: n.bid, color: n.color, pilot: n.pilot, weight: n.weight, signal: n.signal, dim: n.dim,
+                         tx: target.get(id).x, ty: target.get(id).y, depth: target.get(id).depth });
+      return o;
+    });
+    const links = nodes.filter((n) => n.id !== rootId).map((n) => ({ source: nodeCache.current.get(tree.get(n.id).parent), target: n }));
     const follow = data.links.map((l) => [`signal:${l.from_id}`, `signal:${l.to_id}`]).filter(([a, b]) => keep.has(a) && keep.has(b));
     return { nodes, links, follow, rootId };
   }, [tree, focus, data.links]);
@@ -87,15 +118,43 @@ export default function GraphView({ agencies, selected, onSelect, onSelectBuildi
     return out;
   }, [graph.rootId, tree]);
 
+  // Glide every node from where it is to its new spot, and ease the camera to frame the result.
   useEffect(() => {
     const f = fg.current;
-    if (!f) return;
-    f.d3Force("charge")?.strength(graph.nodes.length > 400 ? -18 : -45).distanceMax(260);
-    f.d3Force("link")?.strength(0.9);
-    f.d3ReheatSimulation?.();
-    const t = setTimeout(() => f.zoomToFit(500, 60), 900);
-    return () => clearTimeout(t);
+    if (!f || !graph.nodes.length) return;
+    ['charge', 'link', 'center'].forEach((k) => f.d3Force(k, null));   // positions come only from the layout
+    const from = graph.nodes.map((n) => [n.x ?? 0, n.y ?? 0]);
+    const xs = graph.nodes.map((n) => n.tx), ys = graph.nodes.map((n) => n.ty);
+    frame(700);
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const dur = reduce ? 1 : 650, t0 = performance.now();
+    const ease = (t) => 1 - Math.pow(1 - t, 3);
+    let raf;
+    const step = (now) => {
+      const t = ease(Math.max(0, Math.min(1, (now - t0) / dur)));
+      graph.nodes.forEach((n, i) => {
+        n.x = n.fx = from[i][0] + (n.tx - from[i][0]) * t;
+        n.y = n.fy = from[i][1] + (n.ty - from[i][1]) * t;
+      });
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
   }, [graph]);
+
+  // Fit the camera to where the nodes are heading.
+  const sizeRef = useRef(size);
+  sizeRef.current = size;
+  function frame(ms) {
+    const f = fg.current;
+    if (!f || !graph.nodes.length) return;
+    const xs = graph.nodes.map((n) => n.tx), ys = graph.nodes.map((n) => n.ty), pad = 90;
+    const bw = Math.max(...xs) - Math.min(...xs) + pad * 2, bh = Math.max(...ys) - Math.min(...ys) + pad * 2;
+    const { w, h } = sizeRef.current;
+    f.centerAt((Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2, ms);
+    f.zoom(Math.min(3, w / bw, h / bh), ms);
+  }
+  useEffect(() => { frame(0); }, [size.w, size.h]);
 
   const neighbors = useMemo(() => {
     if (!hover) return null;
@@ -129,8 +188,7 @@ export default function GraphView({ agencies, selected, onSelect, onSelectBuildi
       </nav>
       <ForceGraph2D
         ref={fg} graphData={graph} width={size.w} height={size.h} backgroundColor={INK}
-        dagMode="radialout" dagLevelDistance={small ? 90 : 70} onDagError={() => {}}
-        cooldownTicks={220} d3VelocityDecay={0.35} nodeRelSize={1} enableNodeDrag={false}
+        cooldownTicks={0} warmupTicks={0} autoPauseRedraw={false} nodeRelSize={1} enableNodeDrag={false}
         linkColor={() => "rgba(111,127,156,0.28)"} linkWidth={0.6}
         onNodeHover={setHover} onNodeClick={click} onBackgroundClick={() => setHover(null)}
         onRenderFramePost={(ctx, scale) => {
@@ -160,7 +218,7 @@ export default function GraphView({ agencies, selected, onSelect, onSelectBuildi
             || (n.kind === "agency" && (scale > 1.3 || small))
             || (n.kind === "building" && (scale > 2.4 || small))
             || (n.kind === "signal" && small && scale > 1.6)
-            || (neighbors?.has(n.id) && n.kind !== "signal");
+            || (hover && (n.id === hover.id || tree.get(n.id)?.parent === hover.id || tree.get(hover.id)?.parent === n.id) && graph.nodes.length < 400);
           if (label && !faded) {
             const fs = (n.kind === "hub" || n.id === graph.rootId ? 13 : 11) / scale;
             ctx.font = `${n.kind === "hub" || n.id === graph.rootId ? 600 : 400} ${fs}px "Public Sans"`;
