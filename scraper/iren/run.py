@@ -24,7 +24,7 @@ from .db import DB, DryDB
 from .fetch import fetch_one, known_hashes, known_urls
 
 log = logging.getLogger("iren")
-STAGES = ["discover", "fetch", "review", "link", "score"]
+STAGES = ["discover", "fetch", "review", "link", "score"]   # also: rescope (label old flags)
 
 
 def load_sources(path=None):
@@ -108,6 +108,11 @@ def main(argv=None):
             from .review import Reviewer, review_pending
             reviewer = reviewer or Reviewer()
             review_pending(db, reviewer, agency, stats, two_stage=not a.single_stage)
+        if "rescope" in stages:
+            from .review import Reviewer
+            from .rescope import rescope
+            reviewer = reviewer or Reviewer()
+            rescope(db, reviewer, agency["id"], stats)
         if "link" in stages:
             from .link import link_over_time, match_buildings
             match_buildings(db, agency["id"])

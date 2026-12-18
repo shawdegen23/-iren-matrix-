@@ -33,6 +33,11 @@ export const SIGNAL_LABEL = {
   champion: "Champion", other: "Other",
 };
 
+export const SCOPE_LABEL = {
+  replacement: "Replacement", new_construction: "New construction · doesn't count",
+  repair: "Repair only", study: "Study or plan", unknown: "Scope unclear",
+};
+
 export const MEASURE_LABEL = {
   hvac: "HVAC", lighting: "Lighting", sports_lighting: "Sports field lighting", controls: "Controls",
   pool: "Pool", water_heating: "Water heating", envelope: "Envelope", kitchen: "Kitchen",

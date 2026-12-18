@@ -263,3 +263,10 @@ td .score b { width: 24px; height: 24px; font-size: 11px; }
 .page-text { align-self: stretch; justify-self: stretch; overflow: auto; background: var(--chrome); padding: 26px 32px; }
 .page-text pre { white-space: pre-wrap; font: 14px/1.65 "Public Sans", system-ui, sans-serif; color: var(--soft); max-width: 78ch; margin: 12px 0 0; }
 .page-text mark { background: rgba(255,159,107,.22); color: var(--text); border-radius: 3px; padding: 0 2px; box-shadow: 0 0 0 1px rgba(255,159,107,.5); }
+
+/* project scope: only replacements count */
+.signal .scope { font-size: 11.5px; font-weight: 600; padding: 0 7px; border-radius: 10px; line-height: 18px; background: rgba(143,161,191,.12); color: var(--muted); }
+.signal .scope.replacement { background: rgba(127,209,168,.14); color: var(--ok); }
+.signal .scope.new_construction { background: rgba(240,139,139,.12); color: var(--no); }
+.signal.scope-new_construction { opacity: .62; }
+.signal.scope-new_construction::before { background: var(--muted); }

@@ -161,8 +161,8 @@ def test_review_drops_made_up_quotes_and_runs_second_pass():
 def test_score_respects_utility_fit():
     b_sce = {"electric_utility": "SCE", "gas_utility": "SoCalGas", "electric_eligible": True, "gas_eligible": True}
     b_muni = {"electric_utility": "RPU", "gas_utility": "SoCalGas", "electric_eligible": False, "gas_eligible": True}
-    lighting = [{"signal_type": "budgeted", "measure": "lighting", "confidence": 0.9, "review_status": "pending"},
-                {"signal_type": "pain", "measure": "lighting", "confidence": 0.8, "review_status": "confirmed"}]
+    lighting = [{"signal_type": "budgeted", "measure": "lighting", "confidence": 0.9, "review_status": "pending", "project_scope": "replacement"},
+                {"signal_type": "pain", "measure": "lighting", "confidence": 0.8, "review_status": "confirmed", "project_scope": "replacement"}]
     assert score.score_building(b_sce, lighting)["score"] > 40
     assert score.score_building(b_muni, lighting)["score"] == 0          # lighting saves electric only; RPU not eligible
     boiler = [{"signal_type": "budgeted", "measure": "water_heating", "confidence": 0.9, "review_status": "pending"}]
@@ -212,3 +212,22 @@ def test_large_file_keeps_text_without_copy(monkeypatch):
     assert doc["storage_path"] is None and "Too large" in doc["note"]
     assert not any(t == "storage" for t, _ in db.written)
     assert any(t == "document_pages" for t, _ in db.written)
+
+
+def test_only_replacements_count():
+    b = {"electric_utility": "SCE", "gas_utility": "SoCalGas", "electric_eligible": True, "gas_eligible": True}
+    new = [{"signal_type": "budgeted", "measure": "hvac", "confidence": 0.9, "review_status": "pending", "project_scope": "new_construction"}]
+    assert score.score_building(b, new) is None
+    rep = [{"signal_type": "budgeted", "measure": "hvac", "confidence": 0.9, "review_status": "pending", "project_scope": "replacement"}]
+    unk = [{"signal_type": "budgeted", "measure": "hvac", "confidence": 0.9, "review_status": "pending", "project_scope": "unknown"}]
+    assert score.score_building(b, rep)["score"] > score.score_building(b, unk)["score"] > 0
+
+
+def test_review_keeps_project_scope():
+    pages = {1: "Replace the 1990 rooftop units at Fire Station 12 with high-efficiency units. Budget $450,000."}
+    sig = {"page_number": 1, "quote": "Replace the 1990 rooftop units at Fire Station 12", "site_text": "Fire Station 12",
+           "signal_type": "budgeted", "measure": "hvac", "fuel": "both", "program_fit": "nmec",
+           "project_scope": "replacement", "confidence": 0.8}
+    rv = FakeReviewer([[sig], [sig]])
+    out = review.review_document(rv, {"name": "T", "agency_type": "city", "county": "Riverside"}, {"title": "A", "doc_type": "agenda"}, pages)
+    assert out[0]["project_scope"] == "replacement"

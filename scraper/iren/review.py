@@ -30,9 +30,14 @@ SIGNAL_SCHEMA = {
         "fiscal_year": {"type": ["string", "null"], "description": "e.g. FY2026-27"},
         "amount_usd": {"type": ["number", "null"]},
         "timing_note": {"type": ["string", "null"], "description": "When work is planned: design, bid, construction dates."},
+        "project_scope": {"type": "string", "enum": ["replacement", "new_construction", "repair", "study", "unknown"],
+                          "description": "replacement = replaces or retrofits EXISTING equipment/lighting in an existing "
+                                         "building or field; new_construction = new building, addition, expansion, or new "
+                                         "equipment where none existed; repair = fixes existing equipment without replacing "
+                                         "it; study = audit, assessment or plan; unknown = the text doesn't say."},
         "confidence": {"type": "number", "minimum": 0, "maximum": 1},
     },
-    "required": ["page_number", "quote", "signal_type", "measure", "fuel", "program_fit", "confidence"],
+    "required": ["page_number", "quote", "signal_type", "measure", "fuel", "program_fit", "project_scope", "confidence"],
 }
 
 TOOL = {
@@ -47,6 +52,14 @@ a Southern California public energy network. Two programs matter:
 - NMEC: efficiency upgrades inside enclosed buildings (four walls): HVAC, chillers, boilers, lighting,
   controls/EMS, pool heating, water heating, kitchens, envelope. Outdoor lighting does NOT qualify.
 - Sports field lighting (SFL): outdoor sports field light replacements, usually one-for-one LED swaps.
+
+ONLY REPLACEMENTS COUNT. Both programs pay for replacing or retrofitting existing, less efficient
+equipment: e.g. replacing old HVAC units or a chiller, swapping fluorescent or metal-halide fixtures for
+LED, re-roofing or re-glazing an existing building, replacing existing field lights. They do NOT pay for
+new buildings, additions, expansions, or equipment installed where none existed (a new gym's HVAC, a new
+park's lights, a new fire station). Set project_scope accordingly, and set program_fit to "none" for
+new_construction. Report new construction only when it is clearly an energy item, so the team knows
+it was seen and ruled out.
 
 Signal types:
 - budgeted: money set aside or approved (CIP line, budget item, contract award, purchase order)
@@ -98,6 +111,22 @@ class Reviewer:
             if block.get("type") == "tool_use":
                 return block["input"].get("signals", [])
         return []
+
+
+    def raw(self, body: dict) -> dict:
+        """Send a prepared request; return the first tool call's input."""
+        headers = {"x-api-key": self.key, "anthropic-version": "2023-06-01", "content-type": "application/json"}
+        r = self.c.post("https://api.anthropic.com/v1/messages", headers=headers, json=body)
+        if r.status_code == 400 and "tool_choice" in r.text:
+            body = {**body, "tool_choice": {"type": "auto"}}
+            r = self.c.post("https://api.anthropic.com/v1/messages", headers=headers, json=body)
+        if r.status_code >= 400:
+            raise RuntimeError(f"{body['model']} returned {r.status_code}: {r.text[:600]}")
+        data = r.json()
+        u = data.get("usage", {})
+        pin, pout = config.PRICES.get(body["model"], (3, 15))
+        self.cost += (u.get("input_tokens", 0) * pin + u.get("output_tokens", 0) * pout) / 1e6
+        return next((b["input"] for b in data.get("content", []) if b.get("type") == "tool_use"), {})
 
 
 # ---------- quote check ----------
@@ -190,6 +219,7 @@ def review_pending(db, rv: Reviewer, agency: dict, stats: dict, limit=None, two_
             "measure": s.get("measure"), "fuel": s.get("fuel"), "program_fit": s.get("program_fit"),
             "fiscal_year": s.get("fiscal_year") or doc.get("fiscal_year"), "amount_usd": s.get("amount_usd"),
             "timing_note": s.get("timing_note"), "model": s["model"],
+            "project_scope": s.get("project_scope") or "unknown",
             "confidence": max(0, min(1, float(s.get("confidence", 0.5)))), "quote_verified": True,
         } for s in found if float(s.get("confidence", 0.5)) >= config.MIN_CONFIDENCE]
         db.insert("signals", sig_rows, returning=False)
