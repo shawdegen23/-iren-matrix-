@@ -2,23 +2,26 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import ForceGraph2D from "react-force-graph-2d";
 import { supabase, FIT, TYPE_LABEL, SIGNAL_LABEL } from "../lib.js";
 
-// Obsidian-style map of how things connect: agency type hubs → agencies → buildings → signals → documents,
-// plus "follows up" links between signals over time.
+// How things connect, as a radial tree: agency type -> agency -> building -> signal.
+// Click any node to isolate it and everything under it; the breadcrumb steps back out.
+// Orange "follows up" lines join signals about the same project over time; they are drawn on top
+// and don't pull on the layout.
 const KIND = {
-  hub: { r: 7, color: "#3E5786" },
-  agency: { r: 4.5 },
-  building: { r: 3, color: "#B9C6DB" },
-  signal: { r: 2.2, color: "#FF9F6B" },
-  document: { r: 1.8, color: "#6F7F9C" },
+  root: { r: 5, color: "#4A6796" },
+  hub: { r: 7, color: "#4A6796" },
+  agency: { r: 5 },
+  building: { r: 3.4, color: "#B9C6DB" },
+  signal: { r: 2.4, color: "#FF9F6B" },
 };
+const INK = "#0D1726";
 
-export default function GraphView({ agencies, selected, onSelect }) {
+export default function GraphView({ agencies, selected, onSelect, onSelectBuilding, onOpenSignal }) {
   const box = useRef(null);
   const fg = useRef(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
-  const [extra, setExtra] = useState({ buildings: [], signals: [], documents: [], links: [] });
+  const [data, setData] = useState({ buildings: [], signals: [], links: [] });
+  const [focus, setFocus] = useState(null);        // node id the view is isolated to, e.g. "agency:12"
   const [hover, setHover] = useState(null);
-  const fitted = useRef(false);
 
   useEffect(() => {
     const ro = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width, h: e.contentRect.height }));
@@ -28,111 +31,156 @@ export default function GraphView({ agencies, selected, onSelect }) {
 
   useEffect(() => {
     (async () => {
-      const [b, s, d, l] = await Promise.all([
-        supabase.from("buildings").select("id,agency_id,name").limit(3000),
-        supabase.from("signals").select("id,agency_id,building_id,document_id,signal_type,site_text").neq("review_status", "rejected").limit(5000),
-        supabase.from("documents").select("id,agency_id,title").gt("keyword_hits", 0).limit(3000),
-        supabase.from("links").select("from_type,from_id,to_type,to_id,relation").limit(5000),
+      const [b, s, l] = await Promise.all([
+        supabase.from("buildings").select("id,agency_id,name").limit(5000),
+        supabase.from("signals").select("id,agency_id,building_id,document_id,signal_type,site_text,project_scope,quote,page_number,documents(id,title,doc_type,meeting_date,storage_path,source_url,fetched_at,sha256,note)")
+          .neq("review_status", "rejected").limit(5000),
+        supabase.from("links").select("from_type,from_id,to_type,to_id,relation").eq("relation", "follows_up").limit(5000),
       ]);
-      setExtra({ buildings: b.data || [], signals: s.data || [], documents: d.data || [], links: l.data || [] });
+      setData({ buildings: b.data || [], signals: s.data || [], links: l.data || [] });
     })();
   }, []);
 
-  const graph = useMemo(() => {
+  // When the sidebar filter changes, drop a focus that no longer exists.
+  useEffect(() => { setFocus(null); }, [agencies]);
+
+  // Full tree for the agencies in the current filter. Buildings appear only if they have signals,
+  // so the picture stays about projects rather than every school site.
+  const tree = useMemo(() => {
     const ids = new Set(agencies.map((a) => a.id));
-    const nodes = [], links = [];
+    const byId = new Map();
+    const add = (n, parent) => { byId.set(n.id, { ...n, parent, children: [] }); if (parent) byId.get(parent)?.children.push(n.id); };
+    add({ id: "root", kind: "root", label: "All agencies" }, null);
     const types = [...new Set(agencies.map((a) => a.agency_type))];
-    types.forEach((t) => nodes.push({ id: `hub:${t}`, kind: "hub", label: TYPE_LABEL[t] }));
-    agencies.forEach((a) => {
-      nodes.push({ id: `agency:${a.id}`, kind: "agency", label: a.name, ref: a.id, color: FIT[a.fit].color, pilot: a.is_pilot });
-      links.push({ source: `hub:${a.agency_type}`, target: `agency:${a.id}` });
+    types.forEach((t) => add({ id: `hub:${t}`, kind: "hub", label: TYPE_LABEL[t] }, "root"));
+    const sigCount = {};
+    data.signals.forEach((s) => { sigCount[s.agency_id] = (sigCount[s.agency_id] || 0) + 1; });
+    agencies.forEach((a) => add({ id: `agency:${a.id}`, kind: "agency", label: a.name, ref: a.id, color: FIT[a.fit].color,
+                                  pilot: a.is_pilot, weight: sigCount[a.id] || 0 }, `hub:${a.agency_type}`));
+    const withSignals = new Set(data.signals.map((s) => s.building_id).filter(Boolean));
+    data.buildings.filter((b) => ids.has(b.agency_id) && withSignals.has(b.id))
+      .forEach((b) => add({ id: `building:${b.id}`, kind: "building", label: b.name, ref: b.agency_id, bid: b.id }, `agency:${b.agency_id}`));
+    data.signals.filter((s) => ids.has(s.agency_id)).forEach((s) => {
+      const parent = s.building_id && byId.has(`building:${s.building_id}`) ? `building:${s.building_id}` : `agency:${s.agency_id}`;
+      add({ id: `signal:${s.id}`, kind: "signal", label: `${SIGNAL_LABEL[s.signal_type]}${s.site_text ? `: ${s.site_text}` : ""}`,
+            ref: s.agency_id, signal: s, dim: s.project_scope === "new_construction" }, parent);
     });
-    const docIds = new Set();
-    extra.signals.filter((s) => ids.has(s.agency_id)).forEach((s) => docIds.add(s.document_id));
-    extra.documents.filter((d) => ids.has(d.agency_id) && docIds.has(d.id)).forEach((d) => {
-      nodes.push({ id: `document:${d.id}`, kind: "document", label: d.title, ref: d.agency_id });
-    });
-    extra.buildings.filter((b) => ids.has(b.agency_id)).forEach((b) => {
-      nodes.push({ id: `building:${b.id}`, kind: "building", label: b.name, ref: b.agency_id });
-      links.push({ source: `agency:${b.agency_id}`, target: `building:${b.id}` });
-    });
-    const have = new Set(nodes.map((n) => n.id));
-    extra.signals.filter((s) => ids.has(s.agency_id)).forEach((s) => {
-      nodes.push({ id: `signal:${s.id}`, kind: "signal", label: `${SIGNAL_LABEL[s.signal_type]}${s.site_text ? `: ${s.site_text}` : ""}`, ref: s.agency_id });
-      links.push({ source: s.building_id && have.has(`building:${s.building_id}`) ? `building:${s.building_id}` : `agency:${s.agency_id}`, target: `signal:${s.id}` });
-      if (have.has(`document:${s.document_id}`)) links.push({ source: `signal:${s.id}`, target: `document:${s.document_id}`, faint: true });
-    });
-    const all = new Set(nodes.map((n) => n.id));
-    extra.links.forEach((l) => {
-      const a = `${l.from_type}:${l.from_id}`, b = `${l.to_type}:${l.to_id}`;
-      if (all.has(a) && all.has(b)) links.push({ source: a, target: b, relation: l.relation });
-    });
-    return { nodes, links };
-  }, [agencies, extra]);
+    return byId;
+  }, [agencies, data]);
+
+  // The visible graph: the focused node, everything under it, and the path above it for context.
+  const graph = useMemo(() => {
+    const rootId = focus && tree.has(focus) ? focus : "root";
+    const keep = new Set();
+    const walk = (id) => { keep.add(id); tree.get(id).children.forEach(walk); };
+    walk(rootId);
+    const nodes = [...keep].map((id) => { const n = tree.get(id); return { id, kind: n.kind, label: n.label, ref: n.ref, bid: n.bid, color: n.color, pilot: n.pilot, weight: n.weight, signal: n.signal, dim: n.dim }; });
+    const links = nodes.filter((n) => n.id !== rootId).map((n) => ({ source: tree.get(n.id).parent, target: n.id }));
+    const follow = data.links.map((l) => [`signal:${l.from_id}`, `signal:${l.to_id}`]).filter(([a, b]) => keep.has(a) && keep.has(b));
+    return { nodes, links, follow, rootId };
+  }, [tree, focus, data.links]);
+
+  const crumbs = useMemo(() => {
+    const out = [];
+    let id = graph.rootId;
+    while (id) { const n = tree.get(id); if (!n) break; out.unshift({ id, label: n.label }); id = n.parent; }
+    return out;
+  }, [graph.rootId, tree]);
 
   useEffect(() => {
-    fitted.current = false;
-    fg.current?.d3Force("charge")?.strength(-28);
-    fg.current?.d3Force("link")?.distance((l) => (String(l.source.id || l.source).startsWith("hub") ? 46 : 18));
+    const f = fg.current;
+    if (!f) return;
+    f.d3Force("charge")?.strength(graph.nodes.length > 400 ? -18 : -45).distanceMax(260);
+    f.d3Force("link")?.strength(0.9);
+    f.d3ReheatSimulation?.();
+    const t = setTimeout(() => f.zoomToFit(500, 60), 900);
+    return () => clearTimeout(t);
   }, [graph]);
 
   const neighbors = useMemo(() => {
     if (!hover) return null;
     const s = new Set([hover.id]);
-    graph.links.forEach((l) => {
-      const a = l.source.id || l.source, b = l.target.id || l.target;
-      if (a === hover.id) s.add(b);
-      if (b === hover.id) s.add(a);
-    });
+    let p = tree.get(hover.id)?.parent;
+    while (p) { s.add(p); p = tree.get(p)?.parent; }
+    const down = (id) => tree.get(id)?.children.forEach((c) => { s.add(c); down(c); });
+    down(hover.id);
     return s;
-  }, [hover, graph]);
+  }, [hover, tree]);
 
+  const click = (n) => {
+    if (n.kind === "signal") return onOpenSignal?.(n.signal);
+    setFocus(n.id === graph.rootId ? tree.get(n.id)?.parent || null : n.id);
+    if (n.kind === "agency") onSelect(n.ref);
+    if (n.kind === "building") onSelectBuilding?.(n.ref, n.bid);
+  };
+
+  const small = graph.nodes.length < 90;
   const counts = graph.nodes.reduce((c, n) => ({ ...c, [n.kind]: (c[n.kind] || 0) + 1 }), {});
 
   return (
     <div className="graph-wrap" ref={box}>
+      <nav className="crumbs" aria-label="Graph focus">
+        {crumbs.map((c, i) => (
+          <span key={c.id}>
+            {i > 0 && <span className="sep" aria-hidden="true">›</span>}
+            {i < crumbs.length - 1 ? <button onClick={() => setFocus(c.id === "root" ? null : c.id)}>{c.label}</button> : <b>{c.label}</b>}
+          </span>
+        ))}
+      </nav>
       <ForceGraph2D
-        ref={fg} graphData={graph} width={size.w} height={size.h} backgroundColor="#0D1726"
-        cooldownTicks={180} nodeRelSize={1}
-        onEngineStop={() => { if (!fitted.current) { fg.current?.zoomToFit(400, 70); fitted.current = true; } }}
-        linkColor={(l) => l.relation === "follows_up" ? "rgba(255,159,107,0.8)" : l.faint ? "rgba(111,127,156,0.18)" : "rgba(111,127,156,0.32)"}
-        linkWidth={(l) => (l.relation === "follows_up" ? 1.4 : 0.6)}
-        linkDirectionalParticles={(l) => (l.relation === "follows_up" ? 2 : 0)}
-        linkDirectionalParticleWidth={1.6}
-        onNodeHover={setHover}
-        onNodeClick={(n) => n.ref && onSelect(n.ref)}
+        ref={fg} graphData={graph} width={size.w} height={size.h} backgroundColor={INK}
+        dagMode="radialout" dagLevelDistance={small ? 90 : 70} onDagError={() => {}}
+        cooldownTicks={220} d3VelocityDecay={0.35} nodeRelSize={1} enableNodeDrag={false}
+        linkColor={() => "rgba(111,127,156,0.28)"} linkWidth={0.6}
+        onNodeHover={setHover} onNodeClick={click} onBackgroundClick={() => setHover(null)}
+        onRenderFramePost={(ctx, scale) => {
+          // "follows up" lines between signals, drawn without affecting the layout
+          const pos = new Map(graph.nodes.map((n) => [n.id, n]));
+          ctx.lineWidth = 1.3 / scale;
+          ctx.strokeStyle = "rgba(255,159,107,0.75)";
+          graph.follow.forEach(([a, b]) => {
+            const p = pos.get(a), q = pos.get(b);
+            if (p?.x == null || q?.x == null) return;
+            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+          });
+        }}
         nodeCanvasObject={(n, ctx, scale) => {
           const k = KIND[n.kind];
-          const dim = neighbors && !neighbors.has(n.id);
+          const faded = (neighbors && !neighbors.has(n.id)) || n.dim;
           const color = n.color || k.color;
-          const r = k.r * (n.kind === "agency" && n.ref === selected ? 1.6 : 1);
-          ctx.globalAlpha = dim ? 0.15 : 1;
-          if (n.kind === "agency" || n.kind === "signal") { ctx.shadowColor = color; ctx.shadowBlur = 10; }
+          let r = k.r;
+          if (n.kind === "agency") r = 4 + Math.min(5, Math.sqrt(n.weight || 0));
+          if (n.kind === "agency" && n.ref === selected) r *= 1.4;
+          ctx.globalAlpha = faded ? 0.18 : 1;
+          if (n.kind === "agency" || n.kind === "signal") { ctx.shadowColor = color; ctx.shadowBlur = 8; }
           ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, 2 * Math.PI); ctx.fillStyle = color; ctx.fill();
           ctx.shadowBlur = 0;
           if (n.pilot) { ctx.lineWidth = 0.8; ctx.strokeStyle = "#E8EEF7"; ctx.beginPath(); ctx.arc(n.x, n.y, r + 2, 0, 2 * Math.PI); ctx.stroke(); }
-          const showLabel = n.kind === "hub" || (n.kind === "agency" && scale > 1.6) || (scale > 3.2 && n.kind === "building") || (neighbors?.has(n.id));
-          if (showLabel && !dim) {
-            const fs = (n.kind === "hub" ? 13 : 11) / scale;
-            ctx.font = `${n.kind === "hub" ? 600 : 400} ${fs}px "Public Sans"`;
-            ctx.fillStyle = n.kind === "hub" ? "#AFC0DA" : "#D5DEEC";
+          const label = n.kind === "hub" || n.kind === "root" || n.id === graph.rootId
+            || (n.kind === "agency" && (scale > 1.3 || small))
+            || (n.kind === "building" && (scale > 2.4 || small))
+            || (n.kind === "signal" && small && scale > 1.6)
+            || (neighbors?.has(n.id) && n.kind !== "signal");
+          if (label && !faded) {
+            const fs = (n.kind === "hub" || n.id === graph.rootId ? 13 : 11) / scale;
+            ctx.font = `${n.kind === "hub" || n.id === graph.rootId ? 600 : 400} ${fs}px "Public Sans"`;
             ctx.textAlign = "center"; ctx.textBaseline = "top";
-            const text = n.label.length > 42 ? n.label.slice(0, 40) + "…" : n.label;
-            ctx.lineWidth = 3 / scale; ctx.strokeStyle = "#0F1A2B"; ctx.lineJoin = "round";
+            const text = n.label.length > 40 ? n.label.slice(0, 38) + "…" : n.label;
+            ctx.lineWidth = 3 / scale; ctx.strokeStyle = INK; ctx.lineJoin = "round";
             ctx.strokeText(text, n.x, n.y + r + 2 / scale);
+            ctx.fillStyle = n.kind === "hub" ? "#AFC0DA" : n.kind === "signal" ? "#FFC6A6" : "#D5DEEC";
             ctx.fillText(text, n.x, n.y + r + 2 / scale);
           }
           ctx.globalAlpha = 1;
         }}
-        nodePointerAreaPaint={(n, color, ctx) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(n.x, n.y, KIND[n.kind].r + 2, 0, 2 * Math.PI); ctx.fill(); }}
+        nodePointerAreaPaint={(n, color, ctx) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(n.x, n.y, (KIND[n.kind].r || 4) + 3, 0, 2 * Math.PI); ctx.fill(); }}
       />
       <div className="graph-legend">
         <span><i style={{ background: KIND.hub.color }} />Agency type ({counts.hub || 0})</span>
         <span><i style={{ background: FIT.both.color }} />Agency ({counts.agency || 0})</span>
-        <span><i style={{ background: KIND.building.color }} />Building ({counts.building || 0})</span>
+        <span><i style={{ background: KIND.building.color }} />Building with signals ({counts.building || 0})</span>
         <span><i style={{ background: KIND.signal.color }} />Signal ({counts.signal || 0})</span>
-        <span><i style={{ background: KIND.document.color }} />Document ({counts.document || 0})</span>
-        <span className="hint">Orange lines join signals about the same project over time. Hover to trace, click to open.</span>
+        <span className="hint">Click a type, agency or building to isolate it; click a signal to open its source. Faded signals are new construction.</span>
       </div>
     </div>
   );

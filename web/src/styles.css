@@ -270,3 +270,19 @@ td .score b { width: 24px; height: 24px; font-size: 11px; }
 .signal .scope.new_construction { background: rgba(240,139,139,.12); color: var(--no); }
 .signal.scope-new_construction { opacity: .62; }
 .signal.scope-new_construction::before { background: var(--muted); }
+
+/* in-app PDF viewer with the quote highlighted */
+.pdfv { align-self: stretch; justify-self: stretch; overflow: auto; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; background: #0A121F; }
+.pdfv-page { position: relative; background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,.4); flex: none; }
+.pdfv-page canvas { display: block; }
+.pdfv-mark { position: absolute; background: rgba(255,186,73,.38); mix-blend-mode: multiply; border-radius: 2px; box-shadow: 0 0 0 1.5px rgba(232,140,30,.85); pointer-events: none; }
+.pdfv-num { position: absolute; right: -34px; top: 4px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pdfv-note { color: var(--soft); background: var(--chrome); padding: 8px 12px; border-radius: 8px; font-size: 13px; margin: 0; max-width: 80ch; }
+
+/* connections: breadcrumb */
+.crumbs { position: absolute; z-index: 2; top: 16px; left: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 13px; color: var(--soft);
+  background: rgba(13,23,38,.82); padding: 6px 12px; border-radius: 8px; box-shadow: 0 0 0 1px var(--hair); max-width: calc(100% - 40px); }
+.crumbs button { color: var(--gas); }
+.crumbs button:hover { text-decoration: underline; }
+.crumbs b { color: var(--text); font-weight: 600; }
+.crumbs .sep { color: var(--muted); margin: 0 6px; }

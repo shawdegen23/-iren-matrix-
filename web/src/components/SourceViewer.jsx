@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase, signedUrl, fmtDate } from "../lib.js";
+import PdfQuoteViewer from "./PdfQuoteViewer.jsx";
 
 // Opens our saved copy of the document at the cited page, with the quote beside it.
 // Files too large to keep a copy of show the stored text of the cited page instead, with the quote highlighted.
@@ -11,7 +12,7 @@ export default function SourceViewer({ signal, document: doc, onClose }) {
   useEffect(() => {
     if (doc?.storage_path) {
       signedUrl(doc.storage_path)
-        .then((u) => setUrl(doc.storage_path.endsWith(".pdf") && signal ? `${u}#page=${signal.page_number}` : u))
+        .then((u) => setUrl(u))
         .catch((e) => setErr(e.message));
     } else if (doc?.id) {
       const page = signal?.page_number || 1;
@@ -33,7 +34,7 @@ export default function SourceViewer({ signal, document: doc, onClose }) {
         <h3>{doc?.title}</h3>
         <p className="muted">{fmtDate(doc?.meeting_date)}{signal ? `, page ${signal.page_number}` : ""}</p>
         {signal && (<><h4>What the reader flagged</h4><blockquote>“{signal.quote}”</blockquote>
-          {url && <p className="muted small">Use your PDF viewer's search (Ctrl/Cmd + F) to highlight these words on the page.</p>}</>)}
+          {url && <p className="muted small">Highlighted on page {signal.page_number} of the document.</p>}</>)}
         <h4>Provenance</h4>
         <dl className="facts">
           <div><dt>Saved</dt><dd>{doc?.fetched_at ? fmtDate(doc.fetched_at.slice(0, 10)) : "Unknown"}</dd></div>
@@ -45,6 +46,7 @@ export default function SourceViewer({ signal, document: doc, onClose }) {
       </div>
       <div className="viewer-doc">
         {err ? <p className="empty">{err}</p>
+          : url && doc.storage_path.endsWith(".pdf") ? <PdfQuoteViewer url={url} page={signal?.page_number || 1} quote={signal?.quote} />
           : url ? <iframe title="Document" src={url} />
           : pageText !== null ? <PageText text={pageText} quote={signal?.quote} page={signal?.page_number || 1} />
           : <p className="muted">Loading document…</p>}
