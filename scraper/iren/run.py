@@ -126,7 +126,9 @@ def main(argv=None):
         log.info("%d errors (first 5): %s", len(stats["errors"]), stats["errors"][:5])
     if run_id:
         status = "ok" if not stats["errors"] else ("partial" if stats["docs_new"] or stats["signals_new"] else "failed")
-        db.update("scrape_runs", {"id": run_id}, {**stats, "finished_at": datetime.utcnow().isoformat(), "status": status})
+        cols = ("docs_found", "docs_new", "pages_screened", "pages_to_ai", "signals_new", "est_cost_usd", "errors")
+        db.update("scrape_runs", {"id": run_id}, {**{k: stats[k] for k in cols if k in stats},
+                                                  "finished_at": datetime.utcnow().isoformat(), "status": status})
     return 0
 
 
